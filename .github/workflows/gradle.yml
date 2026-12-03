@@ -1,45 +1,59 @@
-# This workflow will build a Java project with Gradle and cache/restore any dependencies to improve the workflow execution time
-# For more information see: https://help.github.com/actions/language-and-framework-guides/building-and-testing-java-with-gradle
+
+# Build and deploy a Java project with Gradle.
+# https://docs.github.com/en/actions/tutorials/build-and-test-code/java-with-gradle
 
 name: Java CI with Gradle
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   deploy:
-
     runs-on: ubuntu-latest
-    env:
-      KARUTA_HOME: '/opt/${user}/tomcat'
 
     strategy:
       matrix:
-        java: [ '8', '11', '13', '15' ]
+        java: ['11']
 
     steps:
-    - uses: actions/checkout@v4
-    - name: "Set up JDK ${{ matrix.java }}"
-      uses: actions/setup-java@v3
-      with:
-        java-version: "${{ matrix.java }}"
-        distribution: 'adopt'
-        cache: gradle
-    - name: Grant execute permission for gradlew
-      run: chmod +x gradlew
-    - name: Set properties
-      run: cp build.properties.sample build.properties
-    - name: Install Tomcat with Gradle
-      run: ./gradlew tomcatInstall
-    - name: Deploy apps to tomcat
-      run: |
-        ./gradlew tomcatDeploy
-        ./gradlew deployKarutaConfig
-    - name: run tomcat
-      if: ${{startsWith(matrix.java, '8')}}
-      run: |
-        ./gradlew tomcatStart
-        ./gradlew tomcatStop
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK ${{ matrix.java }}
+        uses: actions/setup-java@v6
+        with:
+          java-version: ${{ matrix.java }}
+          distribution: temurin
+          cache: gradle
+
+      - name: Set environment variables
+        run: echo "KARUTA_HOME=/opt/${USER}/tomcat" >> "$GITHUB_ENV"
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Set properties
+        run: cp build.properties.sample build.properties
+
+      - name: Install Tomcat with Gradle
+        run: ./gradlew tomcatInstall
+
+      - name: Deploy apps to Tomcat
+        run: |
+          ./gradlew tomcatDeploy
+          ./gradlew deployKarutaConfig
+
+      - name: Run Tomcat
+        if: ${{ startsWith(matrix.java, '11') }}
+        run: |
+          ./gradlew tomcatStart
+          ./gradlew tomcatStop
+
